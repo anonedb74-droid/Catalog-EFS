@@ -5210,12 +5210,20 @@ function renderPractica(main){
             if(azi<p.start) stare = '<span class="pill pill-blue">urmează</span>';
             else if(azi>p.end) stare = '<span class="pill pill-ghost">încheiată</span>';
             else stare = '<span class="pill pill-yellow">activă acum</span>';
+            if(ui.practicaEdit===p.id) return `<tr style="background:var(--highlight,#FBF3E5);">
+              <td><input type="date" id="pe-start" value="${p.start}"/></td>
+              <td><input type="date" id="pe-end" value="${p.end}"/></td>
+              <td><input type="text" id="pe-motiv" value="${escapeHtml(p.nume||'')}" placeholder="ex: SC Exemplu SRL"/></td>
+              <td>${stare}</td>
+              <td></td>
+            </tr>
+            <tr style="background:var(--highlight,#FBF3E5);"><td colspan="5" style="text-align:right; padding-top:0;"><button class="btn btn-primary" data-save-practica="${p.id}">Salvează modificarea</button> <button class="btn btn-ghost" id="btn-pe-anuleaza">Anulează</button></td></tr>`;
             return `<tr>
               <td>${formatDataRo(p.start)}</td>
               <td>${formatDataRo(p.end)}</td>
               <td>${escapeHtml(p.nume) || '—'}</td>
               <td>${stare}</td>
-              <td><button class="btn btn-danger" data-del-practica="${p.id}">${ICONS.trash}</button></td>
+              <td style="white-space:nowrap;"><button class="btn btn-ghost" data-edit-practica="${p.id}" title="Modifică perioada">✎ Modifică</button> <button class="btn btn-danger" data-del-practica="${p.id}">${ICONS.trash}</button></td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -5223,8 +5231,19 @@ function renderPractica(main){
     </div>`}
   `;
   document.getElementById('select-practica-clasa').addEventListener('change', e=>{
-    ui.clasaCurenta = e.target.value; render();
+    ui.clasaCurenta = e.target.value; ui.practicaEdit = null; render();
   });
+  main.querySelectorAll('[data-edit-practica]').forEach(b=>b.addEventListener('click', ()=>{ ui.practicaEdit = b.dataset.editPractica; render(); }));
+  const bAnuleaza = document.getElementById('btn-pe-anuleaza');
+  if(bAnuleaza) bAnuleaza.addEventListener('click', ()=>{ ui.practicaEdit = null; render(); });
+  main.querySelectorAll('[data-save-practica]').forEach(b=>b.addEventListener('click', ()=>{
+    const per = clasa.practica.find(x=>x.id===b.dataset.savePractica); if(!per) return;
+    const start = document.getElementById('pe-start').value, end = document.getElementById('pe-end').value;
+    if(!start || !end) return showToast('Completează ambele date.');
+    if(end<start) return showToast('Data „până la” nu poate fi înainte de „de la”.');
+    per.start = start; per.end = end; per.nume = document.getElementById('pe-motiv').value.trim();
+    ui.practicaEdit = null; saveState(); render(); showToast('Perioadă modificată.');
+  }));
   main.querySelectorAll('[data-sari-la-clasa]').forEach(a=>{
     a.addEventListener('click', (ev)=>{
       ev.preventDefault();

@@ -3818,6 +3818,24 @@ Georgescu Mihai"></textarea>
       });
     });
   });
+  // săgeți: ← → între căsuțele aceluiași elev (Nume, Prenume, Naștere, Înălțime, Greutate), ↑ ↓ la același câmp al elevului de deasupra/dedesubt
+  const coloaneNav = ['.input-nume-elev', '.input-prenume-elev', '.input-data-nasterii', '.input-inaltime', '.input-greutate'];
+  const grilaNav = coloaneNav.map(sel=>Array.from(main.querySelectorAll(sel)));
+  grilaNav.forEach((col, ci)=>col.forEach((inp, ri)=>{
+    inp.addEventListener('keydown', ev=>{
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key) || ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      let poz = null; try{ poz = (inp.selectionStart===inp.selectionEnd) ? inp.selectionStart : null; }catch(_){}
+      const lung = (inp.value||'').length, numeric = inp.type==='number';
+      let tinta = null;
+      if(ev.key==='ArrowRight' && (numeric || poz===null || poz>=lung)) tinta = grilaNav[ci+1] && grilaNav[ci+1][ri];
+      else if(ev.key==='ArrowLeft' && (numeric || poz===null || poz<=0)) tinta = grilaNav[ci-1] && grilaNav[ci-1][ri];
+      else if(ev.key==='ArrowDown') tinta = col[ri+1];
+      else if(ev.key==='ArrowUp') tinta = col[ri-1];
+      if(ev.key==='ArrowDown' || ev.key==='ArrowUp') ev.preventDefault(); // la înălțime/greutate nu mai crește/scade valoarea
+      if(!tinta) return;
+      ev.preventDefault(); tinta.focus(); try{ tinta.select(); }catch(_){}
+    });
+  }));
   document.getElementById('btn-add-elev').addEventListener('click', ()=>{
     const nume = capitalizeazaNume(document.getElementById('new-elev-nume').value.trim());
     const prenume = capitalizeazaNume(document.getElementById('new-elev-prenume').value.trim());

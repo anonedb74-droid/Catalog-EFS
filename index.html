@@ -4674,10 +4674,13 @@ function totalBadgeHTML(eleviId){
 }
 
 /* ===== Raport absențe pe zi (pentru trecerea în catalogul electronic) ===== */
-function raportAbsenteZi(dataISO){
+function raportClaseAlese(){ const a = ui.raportAbsClase; return Array.isArray(a) ? a.filter(id=>claseActive().some(c=>c.id===id)) : null; }
+function raportAbsenteZi(dataISO, claseIds){
   const zi = ziDinData(dataISO), prog = programOre();
   const rez = [];
+  if(claseIds===undefined) claseIds = raportClaseAlese();
   claseActive().forEach(c=>{
+    if(claseIds && !claseIds.includes(c.id)) return;
     const abs = state.absente.filter(a=>a.claseId===c.id && a.data===dataISO && a.stare==='absent');
     if(!abs.length) return;
     const ore = state.orar.filter(o=>o.zi===zi && o.claseId===c.id).map(o=>o.ora).sort((a,b)=>a-b);
@@ -4774,14 +4777,18 @@ function renderAbsente(main){
     ${(()=>{ if(!ui.raportAbsData) ui.raportAbsData = todayISO(); const rr = raportAbsenteRanduri(raportAbsenteZi(ui.raportAbsData)); return `
     <details class="card" id="raport-abs" ${ui.raportAbsDeschis?'open':''}>
       <summary style="font-weight:700; color:var(--infield); cursor:pointer;">📋 Raport absențe pe zi — pentru catalogul electronic</summary>
-      <p class="tab-desc" style="margin-top:6px;">Toate clasele, cu ora din orar și elevii absenți în ziua aleasă. Schimbă data dacă ai rămas în urmă.</p>
+      <p class="tab-desc" style="margin-top:6px;">Alege ziua și clasele pentru raport (toate sau doar cele dorite). Schimbă data dacă ai rămas în urmă.</p>
       <div class="row" style="align-items:flex-end; margin-bottom:10px;">
         <div class="field"><label>Ziua</label><input type="date" id="raport-abs-data" value="${ui.raportAbsData}"/></div>
         <button class="btn btn-secondary" id="raport-abs-pdf">🖨 PDF / Tipărește</button>
         <button class="btn btn-secondary" id="raport-abs-docx">📄 Word</button>
       </div>
+      <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
+        <label style="display:flex; gap:5px; align-items:center; font-weight:700;"><input type="checkbox" id="raport-abs-toate" ${raportClaseAlese()===null?'checked':''}/> Toate clasele</label>
+        ${claseActive().map(c=>{ const al = raportClaseAlese(); return `<label style="display:flex; gap:5px; align-items:center;"><input type="checkbox" class="raport-abs-clasa" value="${c.id}" ${al===null||al.includes(c.id)?'checked':''}/> ${escapeHtml(c.nume)}</label>`; }).join('')}
+      </div>
       ${rr.length===0 ? `<div style="color:var(--muted);">Nu sunt absențe trecute pe ${formatDataRo(ui.raportAbsData)}.</div>` : `
-      <div style="overflow-x:auto;"><table><thead><tr><th>Ora</th><th>Clasa</th><th>Elevul</th><th>Ore</th><th>Observație</th></tr></thead><tbody>
+      <div style="overflow:auto; max-height:320px;"><table><thead><tr><th>Ora</th><th>Clasa</th><th>Elevul</th><th>Ore</th><th>Observație</th></tr></thead><tbody>
         ${rr.map(x=>`<tr${x.clasa?' style="border-top:2px solid var(--border);"':''}><td style="white-space:nowrap;">${escapeHtml(x.ora)}</td><td><b>${escapeHtml(x.clasa)}</b></td><td class="student-name">${escapeHtml(x.elev)}</td><td>${x.ore}</td><td>${escapeHtml(x.obs)}</td></tr>`).join('')}
       </tbody></table></div>`}
     </details>`; })()}
@@ -4897,6 +4904,13 @@ function renderAbsente(main){
   const rDet = document.getElementById('raport-abs');
   rDet.addEventListener('toggle', ()=>{ ui.raportAbsDeschis = rDet.open; });
   document.getElementById('raport-abs-data').addEventListener('change', e=>{ ui.raportAbsData = e.target.value || todayISO(); ui.raportAbsDeschis = true; render(); });
+  const rToate = document.getElementById('raport-abs-toate');
+  rToate.addEventListener('change', ()=>{ ui.raportAbsClase = null; ui.raportAbsDeschis = true; render(); });
+  document.querySelectorAll('.raport-abs-clasa').forEach(cb=>cb.addEventListener('change', ()=>{
+    const marcate = [...document.querySelectorAll('.raport-abs-clasa')].filter(x=>x.checked).map(x=>x.value);
+    ui.raportAbsClase = (marcate.length===claseActive().length) ? null : marcate;
+    ui.raportAbsDeschis = true; render();
+  }));
   document.getElementById('raport-abs-pdf').addEventListener('click', ()=>raportAbsenteTipar(ui.raportAbsData));
   document.getElementById('raport-abs-docx').addEventListener('click', ()=>{ raportAbsenteDocx(ui.raportAbsData); showToast('Raportul Word se descarcă.'); });
   const btnSariLaAzi = document.getElementById('btn-sari-la-azi');

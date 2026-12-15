@@ -4783,9 +4783,13 @@ function renderAbsente(main){
         <button class="btn btn-secondary" id="raport-abs-pdf">🖨 PDF / Tipărește</button>
         <button class="btn btn-secondary" id="raport-abs-docx">📄 Word</button>
       </div>
-      <div style="margin-bottom:10px; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
-        <label style="display:flex; gap:5px; align-items:center; font-weight:700;"><input type="checkbox" id="raport-abs-toate" ${raportClaseAlese()===null?'checked':''}/> Toate clasele</label>
-        ${claseActive().map(c=>{ const al = raportClaseAlese(); return `<label style="display:flex; gap:5px; align-items:center;"><input type="checkbox" class="raport-abs-clasa" value="${c.id}" ${al===null||al.includes(c.id)?'checked':''}/> ${escapeHtml(c.nume)}</label>`; }).join('')}
+      <div class="row" style="align-items:flex-end; margin-bottom:10px;">
+        <div class="field"><label>Clasa pentru raport</label>
+          <select id="raport-abs-clasa">
+            <option value="">Toate clasele</option>
+            ${claseActive().map(c=>{ const al = raportClaseAlese(); return `<option value="${c.id}" ${al&&al.length===1&&al[0]===c.id?'selected':''}>${escapeHtml(c.nume)}</option>`; }).join('')}
+          </select>
+        </div>
       </div>
       ${rr.length===0 ? `<div style="color:var(--muted);">Nu sunt absențe trecute pe ${formatDataRo(ui.raportAbsData)}.</div>` : `
       <div style="overflow:auto; max-height:320px;"><table><thead><tr><th>Ora</th><th>Clasa</th><th>Elevul</th><th>Ore</th><th>Observație</th></tr></thead><tbody>
@@ -4904,13 +4908,7 @@ function renderAbsente(main){
   const rDet = document.getElementById('raport-abs');
   rDet.addEventListener('toggle', ()=>{ ui.raportAbsDeschis = rDet.open; });
   document.getElementById('raport-abs-data').addEventListener('change', e=>{ ui.raportAbsData = e.target.value || todayISO(); ui.raportAbsDeschis = true; render(); });
-  const rToate = document.getElementById('raport-abs-toate');
-  rToate.addEventListener('change', ()=>{ ui.raportAbsClase = null; ui.raportAbsDeschis = true; render(); });
-  document.querySelectorAll('.raport-abs-clasa').forEach(cb=>cb.addEventListener('change', ()=>{
-    const marcate = [...document.querySelectorAll('.raport-abs-clasa')].filter(x=>x.checked).map(x=>x.value);
-    ui.raportAbsClase = (marcate.length===claseActive().length) ? null : marcate;
-    ui.raportAbsDeschis = true; render();
-  }));
+  document.getElementById('raport-abs-clasa').addEventListener('change', e=>{ ui.raportAbsClase = e.target.value ? [e.target.value] : null; ui.raportAbsDeschis = true; render(); });
   document.getElementById('raport-abs-pdf').addEventListener('click', ()=>raportAbsenteTipar(ui.raportAbsData));
   document.getElementById('raport-abs-docx').addEventListener('click', ()=>{ raportAbsenteDocx(ui.raportAbsData); showToast('Raportul Word se descarcă.'); });
   const btnSariLaAzi = document.getElementById('btn-sari-la-azi');

@@ -2402,7 +2402,8 @@ function renderCombinat(main){
             } else {
               const medie = valori.reduce((a,b)=>a+b.valoare,0)/valori.length;
               const incompleta = valori.length < ui.combinatProbe.length;
-              notaCombinataHTML = `<strong class="pill pill-ok" style="font-size:14px;">${medie.toFixed(2)}</strong>`
+              const rotunjita = Math.round(medie + 1e-9); // de la ,50 în sus se rotunjește în plus
+              notaCombinataHTML = `<strong class="pill pill-ok" style="font-size:16px;" title="Nota exactă: ${medie.toFixed(2)}">${rotunjita}</strong><br><span style="font-size:11px; color:var(--muted);">exact: ${medie.toFixed(2)}</span>`
                 + (incompleta ? `<br><span style="font-size:11px; color:var(--muted);">doar din ${valori.map(v=>escapeHtml(v.nume)).join(' + ')}</span>` : '');
             }
             return `<tr>

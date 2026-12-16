@@ -3704,6 +3704,12 @@ function renderElevi(main){
       </div>
       <span class="pill pill-ok">${lista.length-nrInactivi} elev${lista.length-nrInactivi===1?'':'i'} activi</span>${nrInactivi?`<span class="pill pill-yellow">${nrInactivi} transferați / plecați</span>`:''}
     </div>
+    <div class="card">
+      <div class="field" style="margin-bottom:6px;"><label>🔍 Caută elev (în toate clasele)</label>
+        <input type="search" id="cauta-elev" placeholder="Scrie numele sau prenumele…" autocomplete="off" value="${escapeHtml(ui.cautaElev||'')}"/>
+      </div>
+      <div id="cauta-elev-rez"></div>
+    </div>
 
     <div class="card">
       <div style="font-weight:700; color:var(--infield); margin-bottom:8px;">Adaugă toată clasa dintr-o listă</div>
@@ -3780,6 +3786,21 @@ Georgescu Mihai"></textarea>
       </table>
     </div>`}
   `;
+  const normCauta = t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const arataCautare = ()=>{
+    const box = document.getElementById('cauta-elev-rez'), q = normCauta(ui.cautaElev);
+    if(!q){ box.innerHTML=''; return; }
+    const cuvinte = q.split(' ');
+    const gasiti = state.elevi.map(e=>({e, c:claseActive().find(c=>c.id===e.claseId)})).filter(x=>x.c)
+      .filter(x=>{ const n = normCauta(x.e.nume+' '+x.e.prenume); return cuvinte.every(w=>n.includes(w)); })
+      .sort((a,b)=>(a.e.nume+' '+a.e.prenume).localeCompare(b.e.nume+' '+b.e.prenume,'ro'));
+    box.innerHTML = gasiti.length===0 ? '<div style="color:var(--muted);">Niciun elev găsit.</div>' :
+      gasiti.slice(0,30).map(x=>`<div style="display:flex; gap:10px; align-items:center; padding:5px 0; border-top:1px solid var(--border);"><span class="student-name" style="flex:1;">${escapeHtml(x.e.nume+' '+x.e.prenume)}${esteInactiv(x.e)?' <span class="pill pill-yellow">'+escapeHtml(etichetaSituatie(x.e))+'</span>':''}</span><span class="pill pill-ok" style="font-size:14px;">${escapeHtml(x.c.nume)}</span><button class="btn btn-secondary btn-mergi-clasa" data-clasa="${x.c.id}" style="padding:4px 10px;">Deschide clasa</button></div>`).join('')
+      + (gasiti.length>30?'<div style="color:var(--muted);">…și încă '+(gasiti.length-30)+'. Scrie mai mult din nume.</div>':'');
+    box.querySelectorAll('.btn-mergi-clasa').forEach(b=>b.addEventListener('click', ()=>{ ui.clasaCurenta = b.dataset.clasa; ui.cautaElev=''; render(); }));
+  };
+  document.getElementById('cauta-elev').addEventListener('input', e=>{ ui.cautaElev = e.target.value; arataCautare(); });
+  arataCautare();
   document.getElementById('select-elevi-clasa').addEventListener('change', (e)=>{
     ui.clasaCurenta = e.target.value; render();
   });

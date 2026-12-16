@@ -2393,7 +2393,14 @@ function renderCombinat(main){
               }
               const absP = p && state.absente.some(a=>a.eleviId===e.id && a.data===p.data && a.stare==='absent');
               const tagAbs = absP ? `<div style="font-size:11px; font-weight:700; color:var(--danger);">● Absent ${formatDataRo(p.data).slice(0,5)}</div>` : '';
-              if(v!=null){ valori.push({nume: p?p.nume:'—', valoare: v}); return v.toFixed(2)+tagAbs; }
+              let tagCurenta = '';
+              if(v==null){
+                // nota curentă trecută la această probă (secțiunea Note curente, cu proba aleasă) — se ia ultima
+                const nc = (state.noteCurente||[]).filter(n=>n.eleviId===e.id && n.probaId===probaId && !isNaN(Number(n.valoare)) && Number(n.valoare)>=1 && Number(n.valoare)<=10)
+                  .sort((x,y)=>(x.data||'').localeCompare(y.data||'')).pop();
+                if(nc){ v = Number(nc.valoare); tagCurenta = '<div style="font-size:11px; color:var(--muted);">notă curentă</div>'; }
+              }
+              if(v!=null){ valori.push({nume: p?p.nume:'—', valoare: v}); return v.toFixed(2)+tagCurenta+tagAbs; }
               return '<span style="color:var(--muted);">—</span>'+tagAbs;
             });
             let notaCombinataHTML;

@@ -2395,6 +2395,11 @@ function renderCombinat(main){
               const tagAbs = absP ? `<div style="font-size:11px; font-weight:700; color:var(--danger);">● Absent ${formatDataRo(p.data).slice(0,5)}</div>` : '';
               let tagCurenta = '';
               if(v==null){
+                // refuz la testul final: nota 2, chiar dacă nu are Tehnică (nu a executat proba)
+                const rf = state.note.find(n=>n.eleviId===e.id && n.probaId===probaId && n.moment==='final' && esteRefuz(n.valoare));
+                if(rf){ v = NOTA_REFUZ; tagCurenta = '<div style="font-size:11px; color:var(--danger);">refuz</div>'; }
+              }
+              if(v==null){
                 // nota curentă trecută la această probă (secțiunea Note curente, cu proba aleasă) — se ia ultima
                 const nc = (state.noteCurente||[]).filter(n=>n.eleviId===e.id && n.probaId===probaId && !isNaN(Number(n.valoare)) && Number(n.valoare)>=1 && Number(n.valoare)<=10)
                   .sort((x,y)=>(x.data||'').localeCompare(y.data||'')).pop();

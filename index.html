@@ -4717,7 +4717,11 @@ function totalBadgeHTML(eleviId){
 }
 
 /* ===== Raport absențe pe zi (pentru trecerea în catalogul electronic) ===== */
-function raportClaseAlese(){ const a = ui.raportAbsClase; return Array.isArray(a) ? a.filter(id=>claseActive().some(c=>c.id===id)) : null; }
+// raportul urmează clasa aleasă în aplicație (ca în celelalte secțiuni); „Toate clasele” e valabil cât timp nu schimbi clasa în altă parte
+function raportClaseAlese(){
+  if(ui.raportAbsToate && ui.raportAbsToateClasa===ui.clasaCurenta) return null;
+  return claseActive().some(c=>c.id===ui.clasaCurenta) ? [ui.clasaCurenta] : null;
+}
 function raportAbsenteZi(dataISO, claseIds){
   const zi = ziDinData(dataISO), prog = programOre();
   const rez = [];
@@ -4951,7 +4955,11 @@ function renderAbsente(main){
   const rDet = document.getElementById('raport-abs');
   rDet.addEventListener('toggle', ()=>{ ui.raportAbsDeschis = rDet.open; });
   document.getElementById('raport-abs-data').addEventListener('change', e=>{ ui.raportAbsData = e.target.value || todayISO(); ui.raportAbsDeschis = true; render(); });
-  document.getElementById('raport-abs-clasa').addEventListener('change', e=>{ ui.raportAbsClase = e.target.value ? [e.target.value] : null; ui.raportAbsDeschis = true; render(); });
+  document.getElementById('raport-abs-clasa').addEventListener('change', e=>{
+    if(e.target.value){ ui.raportAbsToate = false; ui.clasaCurenta = e.target.value; }
+    else { ui.raportAbsToate = true; ui.raportAbsToateClasa = ui.clasaCurenta; }
+    ui.raportAbsDeschis = true; render();
+  });
   document.getElementById('raport-abs-pdf').addEventListener('click', ()=>raportAbsenteTipar(ui.raportAbsData));
   document.getElementById('raport-abs-docx').addEventListener('click', ()=>{ raportAbsenteDocx(ui.raportAbsData); showToast('Raportul Word se descarcă.'); });
   const btnSariLaAzi = document.getElementById('btn-sari-la-azi');

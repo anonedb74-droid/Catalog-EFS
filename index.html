@@ -4480,7 +4480,17 @@ function renderNotare(main){
     state.neexecutatProba = state.neexecutatProba.filter(x=>!(x.eleviId===b.dataset.elev && x.probaId===ui.notareProba));
     saveState(); render(); showToast('Marcaj anulat.');
   }));
-  document.getElementById('select-notare-clasa').addEventListener('change', e=>{ ui.clasaCurenta = e.target.value; ui.notareProba = null; render(); });
+  document.getElementById('select-notare-clasa').addEventListener('change', e=>{
+    // păstrează proba aleasă: aceeași probă dacă se aplică noii clase, altfel proba cu același nume
+    const veche = state.probe.find(x=>x.id===ui.notareProba);
+    ui.clasaCurenta = e.target.value;
+    const disp = state.probe.filter(x=>probaSeAplicaClasei(x, ui.clasaCurenta)).sort((x,y)=>y.data.localeCompare(x.data));
+    if(veche){
+      const aceeasi = disp.find(x=>x.id===veche.id) || disp.find(x=>(x.nume||'').trim().toLowerCase()===(veche.nume||'').trim().toLowerCase());
+      ui.notareProba = aceeasi ? aceeasi.id : null;
+    } else ui.notareProba = null;
+    render();
+  });
   const selProba = document.getElementById('select-notare-proba');
   if(selProba) selProba.addEventListener('change', e=>{ ui.notareProba = e.target.value; render(); });
   const selMoment = document.getElementById('select-notare-moment');

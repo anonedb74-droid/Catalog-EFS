@@ -1061,6 +1061,7 @@ const ICONS = {
   scutiri: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 5-3.2 7.8-7 9-3.8-1.2-7-4-7-9V6z"/><path d="M12 9v5"/><path d="M9.5 11.5h5"/></svg>',
   bareme: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16"/><path d="M6 20V10l4-6 4 6v10"/><path d="M6 14h8"/><path d="M17 20v-7l2-3 2 3v7"/></svg>',
   sinteza: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.2"/><rect x="14" y="3" width="7" height="5" rx="1.2"/><rect x="14" y="12" width="7" height="9" rx="1.2"/><rect x="3" y="16" width="7" height="5" rx="1.2"/></svg>',
+  rapoarte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h7"/><path d="M9 17h7"/></svg>',
   istoric: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
   practica: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M3 12h18"/></svg>',
   save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M7 21v-8h10v8"/></svg>',
@@ -1087,6 +1088,7 @@ const TABS = [
   {id:'notare', label:'Notare'},
   {id:'curente', label:'Note curente'},
   {id:'sinteza', label:'Sinteză'},
+  {id:'rapoarte', label:'Rapoarte'},
   {id:'ppp', label:'PPT'},
   {id:'combinat', label:'Combinat'},
   {id:'probe', label:'Probe'},
@@ -1968,6 +1970,7 @@ function renderTab(){
   if(currentTab==='dashboard') return renderDashboard(main);
   if(currentTab==='clase') return renderClase(main);
   if(currentTab==='sinteza') return renderSinteza(main);
+  if(currentTab==='rapoarte') return renderRapoarte(main);
   if(currentTab==='elevi') return renderElevi(main);
   if(currentTab==='probe') return renderProbe(main);
   if(currentTab==='bareme') return renderBareme(main);
@@ -2440,6 +2443,152 @@ function renderCombinat(main){
       saveState(); render();
     });
   });
+}
+
+/* ================= TAB: RAPOARTE (alegi clasele, coloanele, apoi PDF / Word / Excel) ================= */
+const RAP_COLOANE = [
+  {id:'clasa',    grup:'Date elev',      eticheta:'Clasa',            val:e=>claseNume(e.claseId)},
+  {id:'cod',      grup:'Date elev',      eticheta:'Cod unic',         val:e=>e.codUnic||''},
+  {id:'sex',      grup:'Date elev',      eticheta:'Sex',              val:e=>e.sex==='F'?'F':'M'},
+  {id:'nasterii', grup:'Date elev',      eticheta:'Data nașterii',    val:e=>e.dataNasterii?formatDataRo(e.dataNasterii):''},
+  {id:'varsta',   grup:'Date elev',      eticheta:'Vârsta (ani)',     val:e=>{ const v=varstaElev(e); return v==null?'':String(v); }},
+  {id:'inaltime', grup:'Antropometrice', eticheta:'Înălțime (cm)',    val:e=>e.inaltime?String(e.inaltime):''},
+  {id:'greutate', grup:'Antropometrice', eticheta:'Greutate (kg)',    val:e=>e.greutate?String(e.greutate):''},
+  {id:'imc',      grup:'Antropometrice', eticheta:'IMC',              val:e=>(e.inaltime&&e.greutate)?(e.greutate/((e.inaltime/100)*(e.inaltime/100))).toFixed(1):''},
+  {id:'catimc',   grup:'Antropometrice', eticheta:'Categorie IMC',    val:e=>{ if(!(e.inaltime&&e.greutate)) return ''; const c=categorieIMC(e.greutate/((e.inaltime/100)*(e.inaltime/100)), claseAn(e.claseId), e.sex); return c?c.eticheta:''; }},
+  {id:'absente',  grup:'Absențe',        eticheta:'Total absențe (ore)', val:e=>String(sumaAbs(state.absente.filter(a=>a.eleviId===e.id)))},
+  {id:'scutire',  grup:'Sănătate',       eticheta:'Scutire medicală', val:e=>pmScutireText(e)},
+  {id:'ces',      grup:'Sănătate',       eticheta:'CES',              val:e=>e.ces?(e.cesDetalii||'Da'):''},
+  {id:'situatie', grup:'Sănătate',       eticheta:'Situație școlară', val:e=>esteInactiv(e)?etichetaSituatie(e):''},
+];
+const RAP_PRESETURI = [
+  {id:'antropo', nume:'Cabinet medical — date antropometrice', titlu:'Date antropometrice', cols:['clasa','sex','nasterii','inaltime','greutate','imc','catimc']},
+  {id:'lista',   nume:'Lista elevilor',                        titlu:'Lista elevilor',      cols:['clasa','cod','sex','nasterii']},
+  {id:'absente', nume:'Absențe — total pe elev',               titlu:'Total absențe la educație fizică și sport', cols:['clasa','absente']},
+  {id:'sanatate',nume:'Scutiri medicale și CES',               titlu:'Elevi cu scutire medicală / CES', cols:['clasa','scutire','ces'], doarCuProbleme:true},
+];
+function rapSelectie(){
+  if(!ui.rapPreset) ui.rapPreset = 'antropo';
+  const pr = RAP_PRESETURI.find(p=>p.id===ui.rapPreset);
+  if(!ui.rapCols) ui.rapCols = [...(pr?pr.cols:[])];
+  if(ui.rapTitlu==null) ui.rapTitlu = pr?pr.titlu:'';
+  if(!ui.rapClasa) ui.rapClasa = 'all';
+  if(ui.rapClasa!=='all' && !claseActive().some(c=>c.id===ui.rapClasa)) ui.rapClasa = 'all';
+}
+function rapDate(){
+  rapSelectie();
+  const pr = RAP_PRESETURI.find(p=>p.id===ui.rapPreset);
+  const clase = ui.rapClasa==='all' ? claseActive() : claseActive().filter(c=>c.id===ui.rapClasa);
+  const cols = RAP_COLOANE.filter(c=>ui.rapCols.includes(c.id));
+  let elevi = [];
+  clase.forEach(c=>eleviDinClasa(c.id).forEach(e=>elevi.push(e)));
+  if(!ui.rapInactivi) elevi = elevi.filter(e=>!esteInactiv(e));
+  if(pr && pr.doarCuProbleme && !ui.rapPersonalizat) elevi = elevi.filter(e=>pmScutireText(e) || e.ces);
+  const antet = ['Nr.', 'Elevul', ...cols.map(c=>c.eticheta)];
+  const randuri = elevi.map((e,i)=>[String(i+1), `${e.nume} ${e.prenume}`, ...cols.map(c=>c.val(e))]);
+  const clasaTxt = ui.rapClasa==='all' ? 'toate clasele' : 'clasa '+claseNume(ui.rapClasa);
+  return {antet, randuri, clasaTxt, nElevi:elevi.length};
+}
+const RAP_STIL = `body{font-family:"Calibri Light",Calibri,Arial,sans-serif; color:#111; margin:16mm;} h1{font-size:18pt; text-align:center; margin:0 0 4px;} .sub{text-align:center; font-size:11pt; margin-bottom:14px;} table{width:100%; border-collapse:collapse; font-size:11pt;} th,td{border:1px solid #444; padding:4px 6px; text-align:left;} th{background:#e8e8e8;} .tot{margin-top:10px; font-size:11pt;} .btn-print{margin:0 0 14px; padding:8px 14px; font-size:14px;} @media print{.btn-print{display:none;} body{margin:12mm;} @page{size:A4 ${'${ORIENT}'}; margin:0;}}`;
+function rapSubtitlu(d){ return `${pmScoala()} · ${d.clasaTxt} · ${formatDataRo(todayISO())} · Prof. ${pmInstructor()}`; }
+function rapTipar(){
+  const d = rapDate();
+  const w = window.open('', '_blank');
+  if(!w){ showToast('Permite ferestrele noi pentru a tipări.'); return; }
+  const orient = d.antet.length>7 ? 'landscape' : 'portrait';
+  w.document.write(`<!DOCTYPE html><html lang="ro"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(ui.rapTitlu||'Raport')}</title><style>${RAP_STIL.replace('${ORIENT}',orient)}</style></head><body><button class="btn-print" onclick="window.print()">🖨 Printează / Salvează PDF</button>
+  <h1>${escapeHtml(ui.rapTitlu||'Raport')}</h1><div class="sub">${escapeHtml(rapSubtitlu(d))}</div>
+  ${d.randuri.length?`<table><thead><tr>${d.antet.map(h=>`<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${d.randuri.map(r=>`<tr>${r.map(c=>`<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="tot">Total: ${d.nElevi} ${d.nElevi===1?'elev':'elevi'}.</p>`:'<p>Niciun elev de afișat.</p>'}</body></html>`);
+  w.document.close();
+}
+function rapExcel(){
+  const d = rapDate();
+  const wb = XLSX.utils.book_new();
+  const aoa = [[ui.rapTitlu||'Raport'], [rapSubtitlu(d)], [], d.antet, ...d.randuri.map(r=>r.map((c,i)=>(i===0 || (c!=='' && /^-?\d+(\.\d+)?$/.test(c) && d.antet[i]!=='Cod unic')) ? Number(c) : c))];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Raport');
+  XLSX.writeFile(wb, `${(ui.rapTitlu||'Raport').replace(/[^A-Za-z0-9ăâîșțĂÂÎȘȚşţ ._-]/g,'').trim().replace(/\s+/g,'_')}_${todayISO()}.xlsx`);
+}
+function rapDocx(){
+  const d = rapDate();
+  const x=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const run=(t,b,sz)=>`<w:r><w:rPr><w:rFonts w:ascii="Calibri Light" w:hAnsi="Calibri Light" w:cs="Calibri Light"/>${b?'<w:b/>':''}<w:sz w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const par=(r,jc,after)=>`<w:p><w:pPr><w:spacing w:before="0" w:after="${after||0}"/>${jc?`<w:jc w:val="${jc}"/>`:''}</w:pPr>${r}</w:p>`;
+  const lands = d.antet.length>7, total = lands ? 14000 : 9638;
+  const nCol = d.antet.length, lNr = 600, lNume = Math.round((total-lNr)*(nCol>4?0.28:0.4));
+  const rest = Math.floor((total-lNr-lNume)/Math.max(1,nCol-2));
+  const lat = [lNr, lNume, ...Array(Math.max(0,nCol-2)).fill(rest)];
+  const cel=(t,w,b,fill)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${fill?'<w:shd w:val="clear" w:color="auto" w:fill="E8E8E8"/>':''}</w:tcPr>${par(run(t,b,20))}</w:tc>`;
+  const rand=(v,b,fill)=>`<w:tr>${v.map((t,i)=>cel(t,lat[i],b,fill)).join('')}</w:tr>`;
+  const bord='<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="444444"/>`).join('')+'</w:tblBorders>';
+  let corp = par(run(ui.rapTitlu||'Raport',true,32),'center',60) + par(run(rapSubtitlu(d),false,22),'center',240);
+  if(!d.randuri.length) corp += par(run('Niciun elev de afișat.',false,22));
+  else corp += `<w:tbl><w:tblPr><w:tblW w:w="${total}" w:type="dxa"/>${bord}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${lat.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`
+    + rand(d.antet,true,true) + d.randuri.map(r=>rand(r,false,false)).join('') + '</w:tbl>'
+    + par(run(`Total: ${d.nElevi} ${d.nElevi===1?'elev':'elevi'}.`,false,22),'',0);
+  const sect = lands ? '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' : '<w:pgSz w:w="11906" w:h="16838"/>';
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${corp}<w:sectPr>${sect}<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const blob=pmZipStore([
+    {nume:'[Content_Types].xml', continut:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+    {nume:'_rels/.rels', continut:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {nume:'word/document.xml', continut:doc}]);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`${(ui.rapTitlu||'Raport').replace(/[^A-Za-z0-9ăâîșțĂÂÎȘȚşţ ._-]/g,'').trim()} ${todayISO()}.docx`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function renderRapoarte(main){
+  rapSelectie();
+  const d = rapDate();
+  const grupuri = [...new Set(RAP_COLOANE.map(c=>c.grup))];
+  main.innerHTML = `
+    <h2>Rapoarte</h2>
+    <p class="tab-desc">Alege ce raport vrei, clasele și coloanele, apoi îl descarci în PDF, Word sau Excel. Poți porni de la un model gata făcut sau îți alegi singur coloanele.</p>
+    <div class="card">
+      <div class="row" style="align-items:flex-end;">
+        <div class="field"><label>Model de raport</label>
+          <select id="rap-preset">
+            ${RAP_PRESETURI.map(p=>`<option value="${p.id}" ${ui.rapPreset===p.id?'selected':''}>${escapeHtml(p.nume)}</option>`).join('')}
+            <option value="custom" ${ui.rapPreset==='custom'?'selected':''}>Personalizat (aleg eu coloanele)</option>
+          </select></div>
+        <div class="field"><label>Clasa</label>
+          <select id="rap-clasa"><option value="all" ${ui.rapClasa==='all'?'selected':''}>Toate clasele</option>
+            ${claseActive().map(c=>`<option value="${c.id}" ${ui.rapClasa===c.id?'selected':''}>${escapeHtml(c.nume)}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1; min-width:220px;"><label>Titlul raportului</label><input type="text" id="rap-titlu" value="${escapeHtml(ui.rapTitlu||'')}"/></div>
+      </div>
+      <div style="margin-top:12px;">
+        ${grupuri.map(g=>`<div style="margin-bottom:8px;"><b style="color:var(--infield);">${g}:</b>
+          ${RAP_COLOANE.filter(c=>c.grup===g).map(c=>`<label style="display:inline-flex; gap:5px; align-items:center; margin:0 14px 4px 10px;"><input type="checkbox" class="rap-col" value="${c.id}" ${ui.rapCols.includes(c.id)?'checked':''}/> ${c.eticheta}</label>`).join('')}</div>`).join('')}
+        <label style="display:inline-flex; gap:5px; align-items:center;"><input type="checkbox" id="rap-inactivi" ${ui.rapInactivi?'checked':''}/> Include și elevii transferați / plecați</label>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn btn-secondary" id="rap-pdf">🖨 PDF / Tipărește</button>
+        <button class="btn btn-secondary" id="rap-docx">📄 Word</button>
+        <button class="btn btn-secondary" id="rap-xlsx">📊 Excel</button>
+        <button class="btn btn-ghost" id="rap-abs-zi">📋 Raportul zilnic de absențe →</button>
+      </div>
+    </div>
+    <div class="card" style="padding:0; overflow:auto; max-height:60vh;">
+      ${d.randuri.length===0 ? '<div style="padding:14px; color:var(--muted);">Niciun elev de afișat cu aceste setări.</div>' : `
+      <table><thead><tr>${d.antet.map(h=>`<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+      <tbody>${d.randuri.map(r=>`<tr>${r.map((c,i)=>`<td${i===1?' class="student-name"':''}>${escapeHtml(c)||'<span style="color:var(--muted);">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+    </div>
+    <p class="tab-desc" style="margin-top:8px;">${d.nElevi} ${d.nElevi===1?'elev':'elevi'} · ${d.clasaTxt}</p>`;
+  document.getElementById('rap-preset').addEventListener('change', e=>{
+    const pr = RAP_PRESETURI.find(p=>p.id===e.target.value);
+    ui.rapPreset = e.target.value;
+    if(pr){ ui.rapCols = [...pr.cols]; ui.rapTitlu = pr.titlu; ui.rapPersonalizat = false; }
+    render();
+  });
+  document.getElementById('rap-clasa').addEventListener('change', e=>{ ui.rapClasa = e.target.value; render(); });
+  document.getElementById('rap-titlu').addEventListener('input', e=>{ ui.rapTitlu = e.target.value; });
+  document.getElementById('rap-inactivi').addEventListener('change', e=>{ ui.rapInactivi = e.target.checked; render(); });
+  main.querySelectorAll('.rap-col').forEach(cb=>cb.addEventListener('change', ()=>{
+    ui.rapCols = RAP_COLOANE.filter(c=>main.querySelector(`.rap-col[value="${c.id}"]`).checked).map(c=>c.id);
+    ui.rapPersonalizat = true; render();
+  }));
+  document.getElementById('rap-pdf').addEventListener('click', rapTipar);
+  document.getElementById('rap-docx').addEventListener('click', ()=>{ rapDocx(); showToast('Raportul Word se descarcă.'); });
+  document.getElementById('rap-xlsx').addEventListener('click', ()=>{ rapExcel(); showToast('Raportul Excel se descarcă.'); });
+  document.getElementById('rap-abs-zi').addEventListener('click', ()=>{ ui.raportAbsDeschis = true; currentTab = 'absente'; render(); });
 }
 
 /* ================= TAB: ORAR (fix, pe toată anul — zi + oră + clasă) ================= */
